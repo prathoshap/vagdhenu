@@ -25,7 +25,7 @@ FALLBACK_METER = "vasantatilaka"
 
 # Text helpers live in chant_text.py (shared with the MLX backend); re-exported here.
 from chant_text import (  # noqa: E402,F401
-    n_aksharas, _aksharas, _rep_depths, _danda_fix, _anusvara_m, _satva, _visarga_ksha,
+    n_aksharas, n_moras, gen_budget_sec, _aksharas, _rep_depths, _danda_fix, _anusvara_m, _satva, _visarga_ksha,
     _hna_metathesis, _vocalic_l, gate, _ends_halant, split_padas, detect_meter_key,
     _VMATRA, _VECHO_SHORT, _VLONG, _AN_KA, _AN_CA, _AN_TTA, _AN_TA, _SATVA, _KSHA, _VIRAMA, _DANDAS,
 )
@@ -133,6 +133,7 @@ class Renderer:
         def _basetext(p):
             return PT.model_text_sandhi(p, echo_final=False) if not no_sandhi else PT.model_text(p)
         PIECES = [_basetext(p) for p in padas]
+        BASE = list(PIECES)          # before respelling, for the anusvāra credit in n_moras
         if not no_sandhi:
             PIECES = [_satva(x) for x in PIECES]
         PIECES = [_danda_fix(_visarga_ksha(_anusvara_m(x))) for x in PIECES]
@@ -156,7 +157,7 @@ class Renderer:
             _ra, _rt = self._preprocess(os.path.join(self._bdir, _pv["wav"]), _pv["ref_text"], clip_short=True)
             _prb, _psr = self._ta.load(_ra); ref_len = _prb.shape[-1] / _psr
 
-        NSYLL = [n_aksharas(x) for x in PIECES]
+        NSYLL = [n_moras(x, b) for x, b in zip(PIECES, BASE)]
         GAPS = [np.zeros(int(self.gap*SR) + (int(self.gap_halant*SR) if _ends_halant(_p) else 0),
                          dtype=np.float32) for _p in PIECES]
         from f5_tts.infer.utils_infer import infer_process
@@ -165,7 +166,7 @@ class Renderer:
             au = None
             for att in range(4):
                 torch.manual_seed(seed + att)
-                _fixd = (ref_len + NSYLL[i]*ref_sps) if (ref_sps > 0 and NSYLL) else None
+                _fixd = (ref_len + gen_budget_sec(NSYLL[i], ref_sps)) if (ref_sps > 0 and NSYLL) else None
                 w, sr, _ = infer_process(_ra, _rt, p, self.cfm, self.cap, mel_spec_type="vocos",
                                          speed=spd, nfe_step=self.nfe, cfg_strength=self.cfg,
                                          device=self.device, fix_duration=_fixd)
