@@ -77,10 +77,49 @@ def _danda_fix(s):
     return s
 
 _AN_KA=set("ಕಖಗಘಙ"); _AN_CA=set("ಚಛಜಝಞ"); _AN_TTA=set("ಟಠಡಢಣ"); _AN_TA=set("ತಥದಧನ")
+
+# Bīja (seed) syllables are self-contained and sounded as a nasalised vowel (oṃ aiṃ hrīṃ klīṃ).
+# Assimilating their anusvāra into the next word turns them into forms the voice never heard
+# (ಹ್ರೀಂ+ಕ -> ಹ್ರೀಙ್, ಓಂ+ನ -> ಓನ್) and the opening of a mantra is dropped (#12, #13). A word-final
+# anusvāra on a bīja is therefore kept as ಂ. The ambiguous ones (ಹಂ ಯಂ ರಂ ಲಂ ವಂ are also ordinary
+# words, e.g. यं यं वापि) count as bījas only next to a bīja or in a run of three or more, so
+# ordinary verse is unchanged. Only the ಂ spelling is recognised (ह्रीम्, ओम्, ह्रीँ pass through as
+# before), and a bīja that ends the pāda is still respelled ಮ್ by _danda_fix, as before.
+# VAGDHENU_KEEP_BIJA=0 restores the old behaviour.
+_BIJA = {"ಓಂ", "ಐಂ", "ಹ್ರೀಂ", "ಕ್ಲೀಂ", "ಶ್ರೀಂ", "ಕ್ರೀಂ", "ಹೂಂ", "ಹುಂ", "ಹ್ರೂಂ", "ಹ್ರೈಂ", "ಹ್ರೌಂ",
+         "ಗ್ಲೌಂ", "ಗಂ", "ದುಂ", "ಸ್ತ್ರೀಂ", "ಬ್ಲೂಂ", "ಕ್ಷ್ರೌಂ", "ಫ್ರೇಂ", "ಸೌಂ"}
+_BIJA_AMBIG = {"ಹಂ", "ಯಂ", "ರಂ", "ಲಂ", "ವಂ"}
+_KEEP_BIJA = os.environ.get("VAGDHENU_KEEP_BIJA", "1") != "0"
+_PUNCT = "।॥.,;:!?|"
+
+def _bija_word_ends(s):
+    """Indices of the anusvāra closing each bīja word of s (see _BIJA)."""
+    toks = [(m.start(), m.group()) for m in re.finditer(r"[^ ]+", s)]
+    words = [t.strip(_PUNCT) for _, t in toks]
+    is_b = [w in _BIJA for w in words]
+    amb = [w in _BIJA_AMBIG for w in words]
+    keep = set()
+    for k, (start, tok) in enumerate(toks):
+        ok = is_b[k]
+        if not ok and amb[k]:
+            near = (k > 0 and is_b[k - 1]) or (k + 1 < len(toks) and is_b[k + 1])
+            a = b = k
+            while a > 0 and (amb[a - 1] or is_b[a - 1]): a -= 1
+            while b + 1 < len(toks) and (amb[b + 1] or is_b[b + 1]): b += 1
+            ok = near or (b - a + 1) >= 3
+        if ok:
+            end = start + len(tok.rstrip(_PUNCT)) - 1
+            if s[end] == "ಂ":
+                keep.add(end)
+    return keep
+
 def _anusvara_m(s):
     res=[]; n=len(s)
+    keep = _bija_word_ends(s) if _KEEP_BIJA else ()
     for i,c in enumerate(s):
-        if c=="ಂ":
+        if c=="ಂ" and i in keep:
+            res.append("ಂ")
+        elif c=="ಂ":
             j=i+1
             while j<n and s[j]==" ": j+=1
             nxt=s[j] if j<n else ""

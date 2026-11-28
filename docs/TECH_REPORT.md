@@ -196,7 +196,7 @@ Two entry points: **`model_text(src)`** = plain Deva→Kannada (champion path, n
 
 - **Script routing:** Sanskrit is rendered as **Kannada** (IndicF5's strong script; Devanagari → Hindi schwa-deletion).
 - **Internal visarga sandhi (E69/E80h):** apply **utva / rutva / lopa**; **satva** before c/ch→ಶ್, ṭ/ṭh→ಷ್, t/th→ಸ್ but KEEP PLAIN before ś/ṣ/s, k/kh, p/ph; keep **jihvāmūlīya/upadhmānīya plain** (model learned them acoustically). Pipeline order: utva/rutva/lopa → `_satva` → `_anusvara_m` → `_danda_fix`. Default ON; `--no_sandhi` for already-sandhified text (MBTN normals). **Citation verses (pramāṇa, quote-marked) → render WITH sandhi.**
-- **Homorganic anusvara (`_anusvara_m`):** `ं` → homorganic nasal of the FOLLOWING consonant (looks past spaces): ka→ಙ್, ca→ಞ್, ṭa→ಣ್, ta→ನ್; pa-varga & y/r/l/v/ś/ṣ/s/h → ಮ್. (Fixes तारतम्यं→"tāratan" drop.)
+- **Homorganic anusvara (`_anusvara_m`):** `ं` → homorganic nasal of the FOLLOWING consonant (looks past spaces): ka→ಙ್, ca→ಞ್, ṭa→ಣ್, ta→ನ್; pa-varga & y/r/l/v/ś/ṣ/s/h → ಮ್. (Fixes तारतम्यं→"tāratan" drop.) Exception: a word-final anusvāra on a bīja (ॐ ऐं ह्रीं क्लीं …) stays `ಂ`, or a mantra opening is dropped (#12/#13); `VAGDHENU_KEEP_BIJA=0` turns this off.
 - **Daṇḍa-final (`_danda_fix`):** trailing visarga `ಃ` after SHORT vowel → echo (`ha/hi/hu/hṛ`; inherent a→ಹ); after LONG vowel/diphthong → **bare** (elongates naturally). Trailing anusvara `ಂ` → `ಮ್`. ⚠ The bare long-vowel visarga can garble to "haha" on rare verses (MBTN adh01 v18) — handled per-clip, NOT globally (user prefers natural bare visarga).
 - **`_hna_metathesis`:** ह्ण→ण्ह, ह्न→न्ह (गृह्णन्ति→गृण्हन्ति) — F5 struggles with ह्ण/ह्न; metathesis is cleaner + legit chant.
 - **`_vocalic_l`:** कॢ→क्लृ.
