@@ -25,7 +25,8 @@ if SRC not in sys.path:
 import prep_text as PT  # noqa: E402
 from chant_text import (  # noqa: E402
     FALLBACK_METER, SR, _aksharas, _anusvara_m, _danda_fix, _ends_halant, _hna_metathesis,
-    _rep_depths, _satva, _visarga_ksha, _vocalic_l, detect_meter_key, gate, n_aksharas, split_padas,
+    _rep_depths, _satva, _visarga_ksha, _vocalic_l, detect_meter_key, gate, gen_budget_sec, n_aksharas,
+    n_moras, split_padas,
 )
 from .cfm import Reference, Request, Synth, chunk_text  # noqa: E402
 from .model import load_bigvgan, load_dit  # noqa: E402
@@ -156,6 +157,7 @@ class Renderer:
         def _basetext(p):
             return PT.model_text_sandhi(p, echo_final=False) if not no_sandhi else PT.model_text(p)
         PIECES = [_basetext(p) for p in padas]
+        BASE = list(PIECES)          # before respelling, for the anusvāra credit in n_moras
         if not no_sandhi:
             PIECES = [_satva(x) for x in PIECES]
         PIECES = [_danda_fix(_visarga_ksha(_anusvara_m(x))) for x in PIECES]
@@ -176,10 +178,10 @@ class Renderer:
         if _pick:
             ref = self._get_prime(_pick)
 
-        NSYLL = [n_aksharas(x) for x in PIECES]
+        NSYLL = [n_moras(x, b) for x, b in zip(PIECES, BASE)]
         GAPS = [np.zeros(int(self.gap * SR) + (int(self.gap_halant * SR) if _ends_halant(p) else 0),
                          dtype=np.float32) for p in PIECES]
-        fixd = [(ref.duration_s + n * ref_sps) if (ref_sps > 0 and NSYLL) else None for n in NSYLL]
+        fixd = [(ref.duration_s + gen_budget_sec(n, ref_sps)) if (ref_sps > 0 and NSYLL) else None for n in NSYLL]
 
         # attempt 0 for every pāda in one batch; retry quiet ones (RMS <= 0.04) with seed+att
         results = self._infer(ref, PIECES, fixd, [seed] * len(PIECES), spd)

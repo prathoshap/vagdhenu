@@ -34,6 +34,41 @@ def n_aksharas(s):
                 n += 1
     return n
 
+# Duration budget (#18, #20). n_aksharas() gives an anusvāra (ಂ) or visarga (ಃ) zero weight, which
+# is right for metre but wrong for time: both are sounded. The budget it feeds (fix_duration) is
+# the only length the DiT gets, and F5 pads rather than stretches, so an under-budgeted line is
+# compressed and words drop; a bare short line (a mantra opening) has no lower bound at all
+# (SWivid/F5-TTS#1155). Two opt-in knobs, read from the environment, both off by default:
+#   MORA_ANUSVARA / MORA_VISARGA  extra akṣara-units credited per ಂ / ಃ   (e.g. 1.0 / 1.0)
+#   MIN_GEN_SEC                   floor in seconds on the generated span    (e.g. 2.4)
+# With all three at 0 the budget is exactly n_aksharas(s) * sec_per_syll, as before. The budget is
+# per pāda (per rendered piece), so the floor lifts every piece shorter than MIN_GEN_SEC / sps
+# akṣaras: at 2.4 s and 0.26 s per akṣara that is any pāda of 9 or fewer, e.g. an 8-syllable
+# anuṣṭubh pāda rendered on its own. Values that are not finite or are negative count as 0.
+_ANUSVARA_KN, _VISARGA_KN = "ಂ", "ಃ"
+
+def _envf(name, default=0.0):
+    try:
+        v = float(os.environ.get(name, default))
+    except (TypeError, ValueError):
+        return float(default)
+    return v if (v == v and v not in (float("inf"), float("-inf")) and v >= 0) else float(default)
+
+def n_moras(s, base=None):
+    """Duration-weighted akṣara count of a respelled piece s; equals n_aksharas(s) when both MORA_*
+    weights are 0. Pass base, the piece before _anusvara_m/_danda_fix: those respell almost every
+    anusvāra as a dead nasal (ದೇವಂ ಕ -> ದೇವಙ್ ಕ), which no longer shows as ಂ, so anusvāras are
+    counted on base. Visargas are counted on s: a pāda-final one is already respelled as an echo
+    syllable (ರಾಮಃ -> ರಾಮಹ) and counted by n_aksharas. Not credited: candrabindu (ಁ), and a
+    visarga that sandhi has already turned into a sibilant (with no_sandhi=False)."""
+    anus = (s if base is None else base).count(_ANUSVARA_KN)
+    return (float(n_aksharas(s)) + _envf("MORA_ANUSVARA") * anus
+            + _envf("MORA_VISARGA") * s.count(_VISARGA_KN))
+
+def gen_budget_sec(moras, sps):
+    """Seconds of generated audio to ask for: moras * sps, but at least MIN_GEN_SEC."""
+    return max(float(moras) * float(sps), _envf("MIN_GEN_SEC"))
+
 def _aksharas(s):
     out=[]; cur=""
     for i,c in enumerate(s):
